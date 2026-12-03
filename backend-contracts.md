@@ -8,8 +8,8 @@
 ## 1. Адреса и протоколы
 
 ```text
-HTTP base URL: http://185.102.139.25:8080
-WebSocket URL: ws://185.102.139.25:8080/ws
+HTTP base URL: http://45.143.138.164:8080
+WebSocket URL: ws://45.143.138.164:8080/ws
 ```
 
 Backend использует обычный WebSocket со STOMP. SockJS не подключён. Параметр `?token=...` не поддерживается.
@@ -908,9 +908,9 @@ SEND /app/chat.send
 Через gateway доступны:
 
 ```text
-Swagger UI:          http://185.102.139.25:8080/swagger-ui/index.html
-Auth OpenAPI JSON:   http://185.102.139.25:8080/v3/api-docs/auth
-Chat OpenAPI JSON:   http://185.102.139.25:8080/v3/api-docs/chat
+Swagger UI:          http://45.143.138.164:8080/swagger-ui/index.html
+Auth OpenAPI JSON:   http://45.143.138.164:8080/v3/api-docs/auth
+Chat OpenAPI JSON:   http://45.143.138.164:8080/v3/api-docs/chat
 ```
 
 Swagger описывает REST API. STOMP-команды и персональные очереди документируются в этом файле.

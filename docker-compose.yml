@@ -46,12 +46,12 @@ services:
              rabbitmq-server"
 
   mongodb:
-    image: mongo:7
+    image: mongo:4.4.29-focal
     container_name: mongodb
     volumes:
-      - mongo_data:/data/db
+      - mongo44_data:/data/db
 
 volumes:
   postgres_data:
-  mongo_data:
+  mongo44_data:
   chat_files:
