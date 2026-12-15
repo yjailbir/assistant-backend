@@ -8,6 +8,8 @@ import ru.yjailbir.chatservice.dto.ChatMessage;
 import ru.yjailbir.chatservice.dto.MessageType;
 import ru.yjailbir.chatservice.dto.SessionStatus;
 import ru.yjailbir.chatservice.dto.ShiftStatus;
+import ru.yjailbir.chatservice.dto.TopicStatus;
+import ru.yjailbir.chatservice.dto.ChatTopicEventDto;
 import ru.yjailbir.chatservice.entity.ChatSessionDocument;
 import ru.yjailbir.chatservice.entity.ChatMessageDocument;
 import ru.yjailbir.chatservice.entity.ExecutorShiftDocument;
@@ -295,6 +297,12 @@ class ChatSessionServiceTest {
         assertThat(sessions.get("other").getStatus()).isEqualTo(SessionStatus.OPEN);
         assertThat(service.isOnShift("operator")).isTrue();
         assertThat(history).hasSize(1);
+        assertThat(result.session().getTopicStatus()).isEqualTo(TopicStatus.FAILED);
+        assertThat(result.session().getTopic()).isNull();
+        verify(messagingTemplate).convertAndSendToUser("client", "/queue/topic",
+                new ChatTopicEventDto("chat", null, TopicStatus.FAILED));
+        verify(messagingTemplate).convertAndSendToUser("operator", "/queue/topic",
+                new ChatTopicEventDto("chat", null, TopicStatus.FAILED));
         ChatMessage event = history.values().iterator().next().toChatMessage();
         assertThat(event.type()).isEqualTo(MessageType.SYSTEM);
         assertThat(event.content()).isEqualTo("Заявка завершена\n\n" + COMMENT);
@@ -313,6 +321,22 @@ class ChatSessionServiceTest {
         assertThat(service.isParticipant(sessions.get("chat"), "operator")).isTrue();
         assertThat(service.isParticipant(sessions.get("chat"), "another")).isFalse();
         assertThat(service.acceptSession("chat", "operator")).isEmpty();
+    }
+
+    @Test
+    void closingReadyChatPreservesTopicAndDoesNotPublishAnotherTopicEvent() {
+        service.startShift("operator");
+        ChatSessionDocument session = putSession("chat", SessionStatus.OPEN, "operator");
+        session.setTopic("Бронирование столика в ресторане");
+        session.setTopicStatus(TopicStatus.READY);
+        session.setTopicAttempts(1);
+
+        var result = service.closeSession("chat", "operator", "CLOSED", COMMENT);
+
+        assertThat(result.session().getTopicStatus()).isEqualTo(TopicStatus.READY);
+        assertThat(sessions.get("chat").getTopic()).isEqualTo(session.getTopic());
+        assertThat(sessions.get("chat").getTopicAttempts()).isEqualTo(1);
+        verify(messagingTemplate, never()).convertAndSendToUser(anyString(), eq("/queue/topic"), any(Object.class));
     }
 
     @Test
@@ -517,6 +541,9 @@ class ChatSessionServiceTest {
                 .status(session.getStatus()).createdAt(session.getCreatedAt()).queuedAt(session.getQueuedAt())
                 .closedAt(session.getClosedAt()).closedBy(session.getClosedBy())
                 .completionPending(session.isCompletionPending()).closureMessageId(session.getClosureMessageId())
-                .closureComment(session.getClosureComment()).build();
+                .closureComment(session.getClosureComment()).topic(session.getTopic())
+                .topicStatus(session.getTopicStatus()).topicAttempts(session.getTopicAttempts())
+                .topicContextStartAt(session.getTopicContextStartAt())
+                .topicGenerationAfter(session.getTopicGenerationAfter()).build();
     }
 }

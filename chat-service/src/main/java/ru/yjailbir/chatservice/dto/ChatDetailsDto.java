@@ -14,6 +14,9 @@ public record ChatDetailsDto(
         @Schema(types = {"string", "null"}, format = "date-time")
         Instant closedAt,
         @Schema(types = {"string", "null"})
-        String closedBy
+        String closedBy,
+        @Schema(types = {"string", "null"})
+        String topic,
+        TopicStatus topicStatus
 ) {
 }

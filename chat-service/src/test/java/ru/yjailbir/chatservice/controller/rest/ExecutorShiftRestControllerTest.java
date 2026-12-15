@@ -20,6 +20,7 @@ import ru.yjailbir.chatservice.config.JwtRequestFilter;
 import ru.yjailbir.chatservice.config.SecurityConfig;
 import ru.yjailbir.chatservice.dto.ShiftStatus;
 import ru.yjailbir.chatservice.dto.SessionStatus;
+import ru.yjailbir.chatservice.dto.TopicStatus;
 import ru.yjailbir.chatservice.entity.ChatSessionDocument;
 import ru.yjailbir.chatservice.service.ChatJwtService;
 import ru.yjailbir.chatservice.service.ChatSessionService;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
@@ -105,6 +107,10 @@ class ExecutorShiftRestControllerTest {
                 .andExpect(jsonPath("$.paths['/api/chats/{sessionId}'].get").exists())
                 .andExpect(jsonPath("$.components.schemas.ChatDetailsDto.properties.closedAt").exists())
                 .andExpect(jsonPath("$.components.schemas.ChatSummaryDto.properties.closedBy").exists())
+                .andExpect(jsonPath("$.components.schemas.ChatSummaryDto.properties.topic").exists())
+                .andExpect(jsonPath("$.components.schemas.ChatSummaryDto.properties.topicStatus.enum", hasItem("pending")))
+                .andExpect(jsonPath("$.components.schemas.ChatDetailsDto.properties.topic").exists())
+                .andExpect(jsonPath("$.components.schemas.ChatDetailsDto.properties.topicStatus.enum", hasItem("ready")))
                 .andExpect(jsonPath("$.components.schemas.ShiftStateDto.properties.status.enum", hasItem("OFF_SHIFT")))
                 .andExpect(jsonPath("$.components.schemas.ChatSummaryDto.properties.status.enum", hasItem("PAUSED")));
     }
@@ -139,12 +145,15 @@ class ExecutorShiftRestControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].sessionId").value("chat"))
                 .andExpect(jsonPath("$[0].closedAt").value(closedAt.toString()))
-                .andExpect(jsonPath("$[0].closedBy").value("operator"));
+                .andExpect(jsonPath("$[0].closedBy").value("operator"))
+                .andExpect(jsonPath("$[0].topic").value(nullValue()))
+                .andExpect(jsonPath("$[0].topicStatus").value("failed"));
         mvc.perform(get("/api/chats/chat").header("Authorization", "Bearer operator-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"))
                 .andExpect(jsonPath("$.participant.username").value("client"))
-                .andExpect(jsonPath("$.closedBy").value("operator"));
+                .andExpect(jsonPath("$.closedBy").value("operator"))
+                .andExpect(jsonPath("$.topicStatus").value("failed"));
         mvc.perform(get("/api/chats/chat").header("Authorization", "Bearer client-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.participant.username").value("operator"));
@@ -153,6 +162,30 @@ class ExecutorShiftRestControllerTest {
         mvc.perform(get("/api/chats/missing").header("Authorization", "Bearer operator-token"))
                 .andExpect(status().isNotFound());
         verify(sessionService).getClosedSessionsForUser("operator");
+    }
+
+    @Test
+    void activeChatsExposePendingAndReadyTopicMetadata() throws Exception {
+        ChatSessionDocument pending = ChatSessionDocument.builder().id("pending-chat").userId("client")
+                .status(SessionStatus.WAITING).build();
+        ChatSessionDocument ready = ChatSessionDocument.builder().id("ready-chat").userId("client")
+                .status(SessionStatus.OPEN).executorId("operator")
+                .topic("Бронирование столика в ресторане").topicStatus(TopicStatus.READY).build();
+        when(sessionService.getActiveSessionsForUser("client")).thenReturn(List.of(pending, ready));
+        when(sessionService.getSessionById("ready-chat")).thenReturn(Optional.of(ready));
+        when(sessionService.isParticipant(ready, "client")).thenReturn(true);
+
+        mvc.perform(get("/api/chats").header("Authorization", "Bearer client-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].topic").value(nullValue()))
+                .andExpect(jsonPath("$[0].topicStatus").value("pending"))
+                .andExpect(jsonPath("$[1].topic").value(ready.getTopic()))
+                .andExpect(jsonPath("$[1].topicStatus").value("ready"));
+        mvc.perform(get("/api/chats/ready-chat").header("Authorization", "Bearer client-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topic").value(ready.getTopic()))
+                .andExpect(jsonPath("$.topicStatus").value("ready"))
+                .andExpect(jsonPath("$.topicAttempts").doesNotExist());
     }
 
     @Configuration(proxyBeanMethods = false)

@@ -24,6 +24,7 @@ import ru.yjailbir.chatservice.entity.ChatMessageDocument;
 import ru.yjailbir.chatservice.entity.ChatSessionDocument;
 import ru.yjailbir.chatservice.service.ChatFileService;
 import ru.yjailbir.chatservice.service.ChatSessionService;
+import ru.yjailbir.chatservice.service.ChatTopicService;
 import ru.yjailbir.chatservice.service.MessagePersistenceService;
 
 import java.security.Principal;
@@ -44,6 +45,7 @@ public class ChatStompController {
     private final SimpMessagingTemplate messagingTemplate;
     private final MessagePersistenceService messagePersistenceService;
     private final ChatFileService chatFileService;
+    private final ChatTopicService chatTopicService;
 
     private void sendSystemNotification(String username, String sessionId, String content) {
         messagingTemplate.convertAndSendToUser(username, "/queue/system",
@@ -379,6 +381,9 @@ public class ChatStompController {
             return;
         }
 
+        if (saveResult.created() && session.getUserId().equals(sender)) {
+            chatTopicService.onMessageSaved(session, savedMessage);
+        }
         sendChatMessageToParticipants(session, savedMessage);
     }
 

@@ -37,7 +37,7 @@ public class ChatRestController {
     @Operation(summary = "Получить активные чаты",
             description = "Требуется JWT. Клиент получает свои чаты в WAITING, OPEN и PAUSED; " +
                     "оператор на смене — назначенные ему OPEN-чаты. Закрытые чаты не возвращаются. " +
-                    "Каждый элемент содержит сведения о собеседнике и последнем сообщении; " +
+                    "Каждый элемент содержит сведения о собеседнике, теме чата и последнем сообщении; " +
                     "при отсутствии активных чатов возвращается пустой массив. Без действительного JWT возвращает 403.")
     @ApiResponse(responseCode = "200", description = "Список активных чатов", useReturnTypeSchema = true)
     public ResponseEntity<List<ChatSummaryDto>> getChats(Principal principal) {
@@ -52,7 +52,8 @@ public class ChatRestController {
             description = "Требуется JWT. Возвращает CLOSED-чаты клиента или назначенного при закрытии оператора, " +
                     "включая оператора вне смены. Сортировка по времени завершения от новых к старым; " +
                     "для старых чатов без closedAt используется createdAt. closedAt и closedBy старых чатов " +
-                    "могут быть null. При отсутствии заявок — пустой массив. Без действительного JWT — 403.")
+                    "могут быть null. Возвращает тему чата и статус её генерации. " +
+                    "При отсутствии заявок — пустой массив. Без действительного JWT — 403.")
     @ApiResponse(responseCode = "200", description = "Завершённые заявки", useReturnTypeSchema = true)
     public ResponseEntity<List<ChatSummaryDto>> getClosedChats(Principal principal) {
         String username = principal.getName();
@@ -61,7 +62,7 @@ public class ChatRestController {
 
     @GetMapping("/chats/{sessionId}")
     @Operation(summary = "Получить состояние заявки",
-            description = "Требуется JWT и участие в чате. Возвращает текущее состояние, собеседника и сведения " +
+            description = "Требуется JWT и участие в чате. Возвращает текущее состояние, собеседника, тему и сведения " +
                     "о завершении; CLOSED доступен назначенному участнику и вне смены. closedAt и closedBy " +
                     "равны null у незавершённых и старых закрытых чатов. Чужая или отсутствующая заявка — 404. " +
                     "Без действительного JWT — 403.")
@@ -78,7 +79,8 @@ public class ChatRestController {
                         session.getExecutorId(), session.getExecutorId(), "EXECUTOR"))
                 : new ChatParticipantDto(session.getUserId(), session.getUserId(), "USER");
         return ResponseEntity.ok(new ChatDetailsDto(session.getId(), session.getClientRequestId(),
-                session.getStatus(), participant, session.getCreatedAt(), session.getClosedAt(), session.getClosedBy()));
+                session.getStatus(), participant, session.getCreatedAt(), session.getClosedAt(), session.getClosedBy(),
+                session.getTopic(), session.getTopicStatus()));
     }
 
     private List<ChatSummaryDto> toSummaries(List<ChatSessionDocument> sessions, String username) {
@@ -114,7 +116,9 @@ public class ChatRestController {
                             lastTimestamp,
                             lastSender,
                             session.getClosedAt(),
-                            session.getClosedBy()
+                            session.getClosedBy(),
+                            session.getTopic(),
+                            session.getTopicStatus()
                     );
                 })
                 .collect(Collectors.toList());

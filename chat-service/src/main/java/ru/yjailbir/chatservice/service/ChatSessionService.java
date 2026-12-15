@@ -12,6 +12,8 @@ import ru.yjailbir.chatservice.dto.IncomingChatDto;
 import ru.yjailbir.chatservice.dto.SessionEventDto;
 import ru.yjailbir.chatservice.dto.SessionStatus;
 import ru.yjailbir.chatservice.dto.ShiftStatus;
+import ru.yjailbir.chatservice.dto.TopicStatus;
+import ru.yjailbir.chatservice.dto.ChatTopicEventDto;
 import ru.yjailbir.chatservice.entity.ChatSessionDocument;
 import ru.yjailbir.chatservice.entity.ChatMessageDocument;
 import ru.yjailbir.chatservice.entity.ExecutorShiftDocument;
@@ -142,6 +144,16 @@ public class ChatSessionService {
         }
     }
 
+    // Вызывается под монитором ChatSessionService с актуальным назначением оператора.
+    void publishTopic(ChatSessionDocument session) {
+        ChatTopicEventDto event = new ChatTopicEventDto(
+                session.getId(), session.getTopic(), session.getTopicStatus());
+        sendEvent(session.getUserId(), "/queue/topic", event);
+        if (session.getExecutorId() != null && !session.getExecutorId().equals(session.getUserId())) {
+            sendEvent(session.getExecutorId(), "/queue/topic", event);
+        }
+    }
+
     /**
      * В текущем Compose работает один chat-service. Его монитор также используется
      * STOMP-обработчиками, чтобы назначение, отправка и выход со смены не пересекались.
@@ -183,6 +195,7 @@ public class ChatSessionService {
                 .userId(username)
                 .clientRequestId(clientRequestId)
                 .status(SessionStatus.WAITING)
+                .topicStatus(TopicStatus.PENDING)
                 .createdAt(Instant.now())
                 .queuedAt(Instant.now())
                 .build();
@@ -239,6 +252,13 @@ public class ChatSessionService {
             if (!SessionStatus.CLOSED.name().equals(status) || comment == null || comment.isBlank()) {
                 return new CloseSessionResult(null, CloseSessionError.INVALID_END_REQUEST);
             }
+            boolean topicPending = session.getTopicStatus() == TopicStatus.PENDING;
+            if (topicPending) {
+                session.setTopicStatus(TopicStatus.FAILED);
+                session.setTopic(null);
+                session.setTopicGenerationAfter(null);
+                session.setTopicContextStartAt(null);
+            }
             session.setStatus(SessionStatus.CLOSED);
             session.setClosedAt(Instant.now());
             session.setClosedBy(executor);
@@ -246,6 +266,9 @@ public class ChatSessionService {
             session.setClosureMessageId(UUID.randomUUID().toString());
             session.setClosureComment(comment);
             sessionRepository.save(session);
+            if (topicPending) {
+                publishTopic(session);
+            }
         }
 
         completeSessionClosure(session);

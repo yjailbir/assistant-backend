@@ -13,6 +13,22 @@ spring:
 chat:
   files:
     storage-path: ${CHAT_FILES_STORAGE_PATH:./data/chat-files}
+  topic:
+    enabled: ${CHAT_TOPIC_ENABLED:false}
+    api-key: ${YANDEX_AI_API_KEY:}
+    folder-id: ${YANDEX_AI_FOLDER_ID:}
+    stop-words:
+      - привет
+      - здравствуйте
+      - добрый день
+      - добрый вечер
+      - ок
+      - окей
+      - да
+      - нет
+      - спасибо
+      - понял
+      - хорошо
 
 springdoc:
   api-docs:

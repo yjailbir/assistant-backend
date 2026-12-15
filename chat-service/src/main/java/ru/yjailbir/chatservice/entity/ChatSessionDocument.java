@@ -5,6 +5,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import ru.yjailbir.chatservice.dto.SessionStatus;
+import ru.yjailbir.chatservice.dto.TopicStatus;
 
 import java.time.Instant;
 
@@ -42,4 +43,20 @@ public class ChatSessionDocument {
     private String closureMessageId;
 
     private String closureComment;
+
+    private String topic;
+    private TopicStatus topicStatus;
+    private int topicAttempts;
+    private Instant topicContextStartAt;
+
+    @Indexed
+    private Instant topicGenerationAfter;
+
+    // Старые документы не требуют массовой миграции или генерации задним числом.
+    public TopicStatus getTopicStatus() {
+        if (topicStatus != null) {
+            return topicStatus;
+        }
+        return status == SessionStatus.CLOSED ? TopicStatus.FAILED : TopicStatus.PENDING;
+    }
 }

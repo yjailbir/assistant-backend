@@ -23,6 +23,7 @@ import ru.yjailbir.chatservice.entity.ChatMessageDocument;
 import ru.yjailbir.chatservice.entity.ChatSessionDocument;
 import ru.yjailbir.chatservice.service.ChatFileService;
 import ru.yjailbir.chatservice.service.ChatSessionService;
+import ru.yjailbir.chatservice.service.ChatTopicService;
 import ru.yjailbir.chatservice.service.MessagePersistenceService;
 
 import java.security.Principal;
@@ -54,6 +55,8 @@ class ChatStompControllerTest {
     private MessagePersistenceService messagePersistenceService;
     @Mock
     private ChatFileService chatFileService;
+    @Mock
+    private ChatTopicService chatTopicService;
 
     private ChatStompController controller;
     private Principal principal;
@@ -64,7 +67,8 @@ class ChatStompControllerTest {
                 sessionService,
                 messagingTemplate,
                 messagePersistenceService,
-                chatFileService
+                chatFileService,
+                chatTopicService
         );
         principal = () -> USER;
     }
@@ -196,6 +200,7 @@ class ChatStompControllerTest {
         assertThat(userMessage.getValue().id()).isEqualTo(MESSAGE_ID);
         assertThat(userMessage.getValue().type()).isEqualTo(MessageType.FILE);
         assertThat(userMessage.getValue().attachments()).containsExactly(attachment);
+        verify(chatTopicService).onMessageSaved(session, userMessage.getValue());
     }
 
     @Test
@@ -227,6 +232,7 @@ class ChatStompControllerTest {
         verify(chatFileService, never()).findOwnedAttachments(any(), any(), any());
         verify(messagingTemplate).convertAndSendToUser(eq(USER), eq("/queue/messages"), eq(existing));
         verify(messagingTemplate).convertAndSendToUser(eq(EXECUTOR), eq("/queue/messages"), eq(existing));
+        verify(chatTopicService, never()).onMessageSaved(any(), any());
     }
 
     @Test

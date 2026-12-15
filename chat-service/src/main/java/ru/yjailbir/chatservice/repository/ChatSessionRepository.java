@@ -4,8 +4,10 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 import ru.yjailbir.chatservice.dto.SessionStatus;
+import ru.yjailbir.chatservice.dto.TopicStatus;
 import ru.yjailbir.chatservice.entity.ChatSessionDocument;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,4 +28,7 @@ public interface ChatSessionRepository extends MongoRepository<ChatSessionDocume
     List<ChatSessionDocument> findByExecutorIdAndStatus(String executorId, SessionStatus status);
 
     Optional<ChatSessionDocument> findByUserIdAndClientRequestId(String userId, String clientRequestId);
+
+    List<ChatSessionDocument> findTop32ByTopicStatusAndTopicGenerationAfterLessThanEqualOrderByTopicGenerationAfterAsc(
+            TopicStatus topicStatus, Instant now);
 }
